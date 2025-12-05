@@ -66,6 +66,11 @@ const overlayEl = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayText = document.getElementById("overlay-text");
 const restartBtn = document.getElementById("restart-btn");
+const btnLeft = document.getElementById("btn-left");
+const btnRight = document.getElementById("btn-right");
+const btnRotate = document.getElementById("btn-rotate");
+const btnSoft = document.getElementById("btn-soft");
+const btnHard = document.getElementById("btn-hard");
 
 let board = createBoard();
 let current = null;
@@ -86,6 +91,8 @@ function init() {
   spawnPiece();
   document.addEventListener("keydown", handleKey);
   restartBtn.addEventListener("click", resetGame);
+  wireTouchButtons();
+  wireGestures();
   requestAnimationFrame(update);
 }
 
@@ -317,6 +324,93 @@ function handleKey(event) {
     default:
       break;
   }
+}
+
+function wireTouchButtons() {
+  const press = (el, fn) => el.addEventListener("click", fn);
+  press(btnLeft, () => {
+    move(-1, 0);
+    draw();
+  });
+  press(btnRight, () => {
+    move(1, 0);
+    draw();
+  });
+  press(btnRotate, () => {
+    rotatePiece();
+    draw();
+  });
+  press(btnSoft, () => {
+    if (move(0, 1)) {
+      score += 1;
+      updateScore();
+    } else {
+      lockPiece();
+    }
+    draw();
+  });
+  press(btnHard, () => {
+    hardDrop();
+    draw();
+  });
+}
+
+function wireGestures() {
+  let startX = 0;
+  let startY = 0;
+  let moved = false;
+  const threshold = 24;
+
+  gridEl.addEventListener("touchstart", e => {
+    if (!running) return;
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    moved = false;
+  }, { passive: true });
+
+  gridEl.addEventListener("touchmove", e => {
+    if (!running) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (dx > threshold) {
+        move(1, 0);
+        draw();
+        moved = true;
+        startX = touch.clientX;
+      } else if (dx < -threshold) {
+        move(-1, 0);
+        draw();
+        moved = true;
+        startX = touch.clientX;
+      }
+    }
+  }, { passive: true });
+
+  gridEl.addEventListener("touchend", e => {
+    if (!running) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (!moved && absX < threshold && absY < threshold) {
+      rotatePiece();
+      draw();
+      return;
+    }
+    if (absY > absX && absY > threshold) {
+      if (dy > 0) {
+        hardDrop();
+        draw();
+      } else {
+        rotatePiece();
+        draw();
+      }
+    }
+  }, { passive: true });
 }
 
 function endGame() {
